@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <title>項脊軒志劇情解謎</title>
+    <style>
+        :root { --accent: #c5a059; --text-light: #f3f0df; --bg-dark: #1a1a1a; }
+        body { background-color: var(--bg-dark); color: #333; font-family: "微軟正黑體", sans-serif; margin: 0; padding: 20px; display: flex; flex-direction: column; align-items: center; }
+
+        /* 遊戲主畫面視窗 */
+        #game-container { position: relative; width: 900px; height: 550px; border: 5px solid var(--accent); overflow: hidden; background-color: #000; }
+
+        /* 所有場景與圖層設定 */
+        .scene { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background-size: cover; background-position: center; transition: opacity 0.8s ease; display: none; opacity: 0; }
+        
+        /* 1. 主場景 */
+        #scene-study { background-image: url('bg_study.jpg'); display: block; opacity: 1; z-index: 1; }
+        #scene-courtyard { background-image: url('bg_courtyard.jpg'); z-index: 1; }
+
+        /* 2. 特寫場景 */
+        #zoom-desk { background-image: url('zoom_desk.jpg'); z-index: 5; }
+        #zoom-window { background-image: url('zoom_window.jpg'); z-index: 5; }
+
+        /* 3. 回憶閃回圖層 (最高層級，覆蓋所有畫面) */
+        #memory-layer { z-index: 15; transition: opacity 1.5s ease; }
+
+        /* 熱區設定 */
+        .hotspot { position: absolute; cursor: pointer; border: none; z-index: 2; }
+        .hotspot:hover { background-color: transparent;}
+
+        /* 主場景熱區座標 */
+        #hs-ceiling { left: 10%; top: 0%; width: 90%; height: 20%; } 
+        #hs-floor { left: 0%; top: 85%; width: 100%; height: 15%; }  
+        #hs-door { left: 0%; top: 10%; width: 25%; height: 80%; }
+        #hs-desk { left: 35%; top: 55%; width: 30%; height: 10%; }
+        #hs-window { left: 75%; top: 15%; width: 25%; height: 70%; }
+        #hs-wall { left: 0%; top: 20%; width: 30%; height: 65%; }
+        #hs-tree { left: 45%; top: 5%; width: 45%; height: 85%; }
+
+        /* 簡單寫一點樣式，讓按鈕看起來比較好看 */
+        button { font-size: 18px; padding: 10px 20px; margin: 10px; cursor: pointer; border-radius: 5px; border: none; background-color: #007bff; color: white; }
+        button:hover { background-color: #0056b3; }
+        .pause-btn { background-color: #dc3545; }
+        .pause-btn:hover { background-color: #bd2130; }
+
+        /* 特寫場景內的全透明熱區 */
+        #hs-zoom-ivory { left: 10%; top: 55%; width: 15%; height: 25%; z-index: 6; }
+        #hs-zoom-book { left: 60%; top: 72%; width: 15%; height: 20%; z-index: 6; }
+        
+        .back-btn { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); padding: 10px 20px; background: rgba(0,0,0,0.8); color: white; border: 1px solid var(--accent); cursor: pointer; z-index: 20; font-size: 16px;}
+        .back-btn:hover { background: var(--accent); color: black; }
+
+        /* UI 介面 */
+        #ui-panel { width: 900px; margin-top: 15px; display: flex; gap: 15px; }
+        #dialogue-box { flex-grow: 1; background: var(--text-light); border: 2px solid #8b5a2b; padding: 20px; font-size: 18px; line-height: 1.6; min-height: 120px; }
+        
+        #inventory { width: 200px; background: #2c2c2c; border: 2px solid var(--accent); display: flex; flex-direction: column; align-items: center; padding: 10px; color: var(--accent); font-size: 14px;}
+        .slots-container { display: flex; gap: 10px; margin-top: 10px; }
+        
+        /* 背包格子 */
+        .item-slot { width: 70px; height: 70px; border: 1px solid #555; background-size: contain; background-repeat: no-repeat; background-position: center; background-color: #1a1a1a; display: flex; align-items: center; justify-content: center; color: #888; font-size: 12px; }
+
+        #choices-area { display: none; flex-direction: column; gap: 10px; margin-top: 15px; }
+        .choice-btn { background-color: #2c3e50; color: #f3f0df; border: 1px solid var(--accent); padding: 10px; font-size: 16px; cursor: pointer; text-align: left; }
+        .choice-btn:hover { background-color: var(--accent); color: #1a1a1a; }
+
+        /* 💡 新增：黃昏濾鏡效果 */
+        .sunset-filter {
+            filter: sepia(0.4) saturate(1.4) hue-rotate(-20deg) brightness(0.85);
+            transition: filter 2.0s ease-in-out; /* 讓變色過程花費兩秒，看起來像夕陽漸漸落下 */
+}
+    </style>
+</head>
+<body>
+
+    <audio id="bgm" src="bgm.mp3" loop></audio>
+    
+    <div id="game-container">
+
+        <div id="mouse-glow" style="position: absolute; width: 100px; height: 100px; background: radial-gradient(circle, rgba(197, 160, 89, 0.5) 0%, rgba(0, 0, 0, 0) 70%); border-radius: 50%; pointer-events: none; z-index: 999; display: none; transform: translate(-50%, -50%);"></div>
+
+        <div id="scene-study" class="scene">
+            <div id="hs-door" class="hotspot" onclick="interact('door')"></div>
+            <div id="hs-desk" class="hotspot" onclick="openZoom('desk')"></div>
+            <div id="hs-window" class="hotspot" onclick="openZoom('window')"></div>
+        </div>
+
+        <div id="scene-study" class="scene">
+            <div id="hs-door" class="hotspot" onclick="interact('door')"></div>
+            <div id="hs-desk" class="hotspot" onclick="openZoom('desk')"></div>
+            <div id="hs-window" class="hotspot" onclick="openZoom('window')"></div>
+            
+            <div id="hs-ceiling" class="hotspot" onclick="interact('ceiling')"></div>
+            <div id="hs-floor" class="hotspot" onclick="interact('floor')"></div>
+        </div>
+
+        <div id="scene-courtyard" class="scene">
+            <div id="hs-wall" class="hotspot" onclick="interact('wall')"></div>
+            <div id="hs-tree" class="hotspot" onclick="interact('tree')"></div>
+            <div id="btn-back-study" class="back-btn" onclick="changeScene('study')">退回書齋</div>
+        </div>
+
+        <div id="zoom-desk" class="scene">
+            <div id="hs-zoom-ivory" class="hotspot" onclick="triggerMemory('grandmother')"></div>
+            <div class="back-btn" onclick="closeZoom('desk')">離開視線</div>
+        </div>
+
+        <div id="zoom-window" class="scene">
+            <div id="hs-zoom-book" class="hotspot" onclick="collectBook()"></div>
+            <div class="back-btn" onclick="closeZoom('window')">離開視線</div>
+        </div>
+
+        <div id="memory-layer" class="scene"></div>
+    </div>
+
+    <div id="ui-panel">
+        <div id="dialogue-box">
+            <div id="dialogue-text">你回到了舊南閣子，室僅方丈，塵泥滲漉。<br>一切景物依舊，彷彿還殘留著過往的聲息... (點擊物件開始探索)</div>
+            <div id="choices-area"></div>
+        </div>
+        <div id="inventory">
+            獲得線索
+            <div class="slots-container">
+                <div id="slot-ivory" class="item-slot">空</div>
+                <div id="slot-book" class="item-slot">空</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let state = { hasIvory: false, hasBook: false, heardMother: false, heardUncles: false, gameOver: false, touchedTree: false };
+
+        setTimeout(() => {
+            const gameContainer = document.getElementById('game-container');
+            const glow = document.getElementById('mouse-glow');
+            // 找出畫面上所有 class 為 hotspot 的元件
+            const allHotspots = document.querySelectorAll('.hotspot');
+
+            // 1. 全域追蹤：讓光暈元件永遠跟著滑鼠位置
+            gameContainer.addEventListener('mousemove', (e) => {
+                const rect = gameContainer.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+                glow.style.left = x + 'px';
+                glow.style.top = y + 'px';
+            });
+
+            // 控制光暈顯現與隱藏的通用函式
+            function showGlow() { glow.style.display = 'block'; }
+            function hideGlow() { glow.style.display = 'none'; }
+
+            // 2. 💡 修正關鍵：遍歷所有 hotspot，一次幫它們全部加上顯現光暈的事件
+            allHotspots.forEach(hotspot => {
+                hotspot.addEventListener('mouseover', showGlow); // 鼠標移入，發光
+                hotspot.addEventListener('mouseout', hideGlow);  // 鼠標移出，熄滅
+                hotspot.addEventListener('click', () => {
+                    // 💡 點擊熱區時，一併觸發 BGM 播放
+                    startBGM(); 
+                    // 💡 點擊後立刻熄滅光暈
+                    hideGlow(); 
+                }); 
+            });
+
+        }, 100);
+
+        const bgm = document.getElementById('bgm');
+        let isMusicPlaying = false;
+
+        // 啟動音樂的函式
+        function startBGM() {
+            if (!isMusicPlaying) {
+                bgm.volume = 0.4; 
+                bgm.play().then(() => {
+                    isMusicPlaying = true;
+                    console.log("背景音樂成功播放");
+                }).catch(err => {
+                    console.log("等待玩家點擊互動以播放音樂");
+                });
+            }
+        }
+
+        const dialogue = document.getElementById('dialogue-text');
+        const choicesArea = document.getElementById('choices-area');
+        const memoryLayer = document.getElementById('memory-layer');
+
+        function checkSunset() {
+            if (state.hasIvory && state.hasBook) {
+                setTimeout(() => {
+        
+                document.getElementById('scene-study').classList.add('sunset-filter');
+                document.getElementById('zoom-desk').classList.add('sunset-filter');
+                document.getElementById('zoom-window').classList.add('sunset-filter');
+                dialogue.innerHTML = "<strong>【天色漸暗】</strong><br>夕陽西斜，昏黃的光線透過窗櫺灑在積塵的書桌上。兩件舊物在手中沉甸甸的，是時候推開那扇門去庭院看看了。";
+                dialogue.innerHTML += "<br><span style='color:#c5a059;'>【不知不覺，夕陽已然西斜...】</span>";
+            }, 2000);
+            }
+        }
+
+        function showChoices(html) {
+            choicesArea.style.display = "flex";
+            choicesArea.innerHTML = html;
+        }
+
+        function openZoom(target) {
+            startBGM();
+            if (state.gameOver) return;
+            const zoomScene = document.getElementById(`zoom-${target}`);
+            zoomScene.style.display = 'block';
+            setTimeout(() => zoomScene.style.opacity = '1', 50);
+
+            if (target === 'desk' && !state.hasIvory) {
+                dialogue.innerHTML = "書桌上佈滿灰塵，你隱約覺得這裡曾發生過什麼。你在桌上仔細搜尋...<br><strong>(請點擊畫面中的背景區域)</strong>";
+            } else if (target === 'window' && !state.hasBook) {
+                dialogue.innerHTML = "「借書滿架，偃仰嘯歌...」想起了在這裡讀書的歲月。<br><strong>(請點擊窗台附近的背景區域)</strong>";
+            }
+        }
+
+        function closeZoom(target) {
+            const zoomScene = document.getElementById(`zoom-${target}`);
+            zoomScene.style.opacity = '0';
+            setTimeout(() => zoomScene.style.display = 'none', 500);
+            dialogue.innerHTML = "退回書齋。";
+        }
+
+        function changeScene(target) {
+            if (state.gameOver) return;
+            document.getElementById('scene-study').style.opacity = '0';
+            document.getElementById('scene-courtyard').style.opacity = '0';
+            
+            setTimeout(() => {
+                document.getElementById('scene-study').style.display = 'none';
+                document.getElementById('scene-courtyard').style.display = 'none';
+                
+                const nextScene = document.getElementById(`scene-${target}`);
+                nextScene.style.display = 'block';
+                setTimeout(() => nextScene.style.opacity = '1', 50);
+            }, 800);
+        }
+
+        function collectBook() {
+            if (state.gameOver) return;
+            state.hasBook = true;
+            
+            document.getElementById('hs-zoom-book').style.display = 'none';
+            
+            const slot = document.getElementById('slot-book');
+            slot.innerHTML = ""; 
+            slot.style.backgroundImage = "url('item_book.png')"; 
+            
+            closeZoom('window');
+            dialogue.innerHTML = "<strong>【獲得線索：舊書殘卷】</strong><br>你想起自己曾在這裡借書滿架，偃仰嘯歌的寧靜歲月。";
+            
+            checkSunset();
+        }
+
+        function triggerMemory(event) {
+            if (state.gameOver) return;
+            choicesArea.style.display = "none";
+            
+            memoryLayer.style.display = 'block';
+            setTimeout(() => memoryLayer.style.opacity = '1', 50);
+
+            switch(event) {
+                case 'grandmother':
+                    memoryLayer.style.backgroundImage = "url('mem_grandmother.jpg')";
+                    dialogue.innerHTML = "【回憶】大母過余曰：「此吾祖太常公宣德間執此以朝，他日汝當用之！」<br>祖母關上門，自語道：「吾家讀書久不效，兒之成，則可待乎！」<br>我看著手中泛黃的象牙笏，心境是：";
+                    showChoices(`
+                        <button class="choice-btn" onclick="resolveMemory('grandmother', 'A')">【接下重擔】誓言考取功名，絕不辜負祖母的殷切期盼。</button>
+                        <button class="choice-btn" onclick="resolveMemory('grandmother', 'B')">【倍感沉重】家族的衰敗與功名的壓力，讓我感到無比窒息。</button>
+                    `);
+                    break;
+
+                case 'mother':
+                    memoryLayer.style.backgroundImage = "url('mem_mother.jpg')";
+                    dialogue.innerHTML = "【回憶】老嫗曾說，娘曾以指叩門扉曰：「兒寒乎？欲食乎？」<br>語未畢，余泣，嫗亦泣。彷彿又聽見了那輕輕的叩門聲：";
+                    showChoices(`
+                        <button class="choice-btn" onclick="resolveMemory('mother', 'A')">【回應】在心底默默回答：「兒不寒，兒安好」，忍痛推開大門。</button>
+                    `);
+                    break;
+
+                case 'uncles':
+                    memoryLayer.style.backgroundImage = "url('mem_uncles.jpg')";
+                    dialogue.innerHTML = "【回憶】迨諸父異爨，內外多置小門，牆往往開是。東犬西吠，客逾庖而宴。<br>原本通南北為一的庭院，如今滿目瘡痍：";
+                    showChoices(`
+                        <button class="choice-btn" onclick="resolveMemory('uncles', 'A')">【悲涼】感嘆大家族的衰敗，人情冷暖莫過於此。</button>
+                        <button class="choice-btn" onclick="resolveMemory('uncles', 'B')">【超然】世事變遷本就如此，無需太過執著於舊有形制。</button>
+                    `);
+                    break;
+
+                case 'wife':
+                    memoryLayer.style.backgroundImage = "url('mem_wife.jpg')";
+                    dialogue.innerHTML = "【回憶】庭有枇杷樹，吾妻死之年所手植也，今已亭亭如蓋矣。<br>她曾在此從余問古事，或憑几學書。如今斯人已逝：";
+                    showChoices(`
+                        <button class="choice-btn" onclick="resolveFinal('A')">【斷絕】蜀清守丹穴，孔明起隴中。我當斬斷兒女情長，離開老屋求取功名！</button>
+                        <button class="choice-btn" onclick="resolveFinal('B')">【共存】功名雖未竟，但這份對亡妻與家族的眷戀，將隨這枇杷樹永遠生根於我心。</button>
+                    `);
+                    break;
+            }
+        }
+
+        function resolveMemory(event, option) {
+            choicesArea.style.display = "none";
+            memoryLayer.style.opacity = '0';
+            setTimeout(() => memoryLayer.style.display = 'none', 1000);
+
+            if (event === 'grandmother') {
+                state.hasIvory = true;
+                document.getElementById('hs-zoom-ivory').style.display = 'none';
+                
+                const slot = document.getElementById('slot-ivory');
+                slot.innerHTML = "";
+                slot.style.backgroundImage = "url('item_ivory.png')"; 
+                
+                closeZoom('desk');
+                dialogue.innerHTML = option === 'A' ? "<strong>【獲得線索：象牙笏】</strong><br>我緊握象牙笏，將光宗耀祖的誓言埋入心底。" : "<strong>【獲得線索：象牙笏】</strong><br>我嘆了口氣，將這块冰冷且沉重的象牙笏收起。";
+                
+                checkSunset();
+            } 
+            else if (event === 'mother') {
+                state.heardMother = true;
+                dialogue.innerHTML = "我推開了那扇承載無數思念的門，來到了庭院。";
+                changeScene('courtyard');
+            }
+            else if (event === 'uncles') {
+                state.heardUncles = true;
+                dialogue.innerHTML = "這道高牆，是我心中無法抹滅的家族傷痕。";
+            }
+        }
+
+        function resolveFinal(option) {
+            choicesArea.style.display = "none";
+            state.gameOver = true;
+
+            bgm.pause(); 
+            
+            document.getElementById('btn-back-study').style.display = 'none';
+            memoryLayer.style.opacity = '0';
+            setTimeout(() => memoryLayer.style.display = 'none', 1000);
+
+            if (option === 'A') {
+                dialogue.innerHTML = "<strong>【結局：揚眉瞬目，卻失歸途】</strong><br>我帶著象牙笏離開了項脊軒。許多年後我獲得了功名，但那扇曾有人叩問「兒寒乎」的門，我再也沒有推開過。<br><br><button class='choice-btn' onclick='location.reload()'>重溫舊夢</button>";
+                document.getElementById('scene-courtyard').style.filter = "grayscale(100%)";
+            } else if (option === 'B') {
+                dialogue.innerHTML = "<strong>【結局：亭亭如蓋，生生不息】</strong><br>然余居於此，多可喜，亦多可悲。物在人亡，情感不滅。項脊軒的故事，成為了流傳千古的絕唱。<br><br><button class='choice-btn' onclick='location.reload()'>重溫舊夢</button>";
+                document.getElementById('scene-courtyard').style.filter = "brightness(1.2) contrast(1.1) saturate(1.3)"; 
+            }
+        }
+
+        function interact(obj) {
+            startBGM();
+            if (state.gameOver) return;
+
+            if (obj === 'ceiling') {
+                dialogue.innerHTML = "你抬頭望向斑駁的屋頂... 想起這裡曾「*雨澤下注，每移案，顧視無可置者*」。後來稍加修補，雖然不漏雨了，但陽光透過縫隙漏射進來，徒留「*日光漏射，移案顧視，欣然規往*」的寂寞光影。";
+                // 點過一次後就把天花板熱區關閉，避免重複誤觸
+                document.getElementById('hs-ceiling').style.display = 'none';
+            }
+
+            else if (obj === 'floor') {
+                dialogue.innerHTML = "木地板上積著一層薄薄的死寂。三十年前，這裡曾是「*室僅方丈，塵泥滲漉*」，你在這裡「*借書滿架，偃仰嘯歌*」。如今物在人亡，空留足音。";
+                // 點過一次後就把地板熱區關閉，避免重複誤觸
+                document.getElementById('hs-floor').style.display = 'none';
+            }
+
+            if (obj === 'ceiling') {
+                dialogue.innerHTML = "你抬頭望向斑駁的屋頂... 想起這裡曾「雨澤下注，每移案，顧視無可置者」。後來稍加修補，雖然不漏雨了，但陽光透過縫隙漏射進來，徒留寂寞光影。";
+            }
+            else if(obj === 'floor') {
+                dialogue.innerHTML = "木地板上積著一層薄薄的死寂。過去曾在這借書滿架，偃仰嘯歌。如今卻物在人亡，空留足音。";
+            }
+
+            if (obj === 'door') {
+                if (!state.hasIvory || !state.hasBook) {
+                    dialogue.innerHTML = "門板傳來一陣冰涼。我覺得還有東西沒帶上。<br><strong>(提示：請先在書桌與窗台搜尋線索)</strong>";
+                } else if (!state.heardMother) {
+                    triggerMemory('mother');
+                } else {
+                    dialogue.innerHTML = "推開那扇熟悉的木門，再次來到了庭院。";
+                    changeScene('courtyard');
+                }
+            }
+            else if (obj === 'wall') {
+                if (!state.heardUncles) {
+                triggerMemory('uncles');
+                } else {
+                    // 💡 如果已經聽過了（觸及過一次），之後點擊只會跳出這段文字，不再播回憶
+                    dialogue.innerHTML = "牆壁上還殘留著當年鑿開小門的痕跡。諸父異爨，高牆築起，這裡早就不是當初那個完整的大家庭了。";
+                }
+            }
+            else if (obj === 'tree') {
+                if (!state.heardUncles) {
+                    dialogue.innerHTML = "這棵枇杷樹長得極好，但我總覺得心裡還有些結未解開...<br><strong>(提示：請先調查那道隔閡的高牆)</strong>";
+                } 
+                else if (!state.touchedTree) {
+                    state.touchedTree = true;
+                
+                dialogue.innerHTML = "你緩緩走上前，將手掌貼在粗糙的樹皮上。樹葉沙沙作響，彷彿是她在對你低語...<br>「庭有枇杷樹，吾妻死之年所手植也，今已亭亭如蓋矣。」<br>看著眼前高聳的綠蔭，你心中的感觸泉湧而出... <strong>(請再次點擊枇杷樹決定你的命運)</strong>";
+             }
+                
+                else {
+                    triggerMemory('wife');
+                }
+            }
+        }
+    </script>
+</body>
+</html>
